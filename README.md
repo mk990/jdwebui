@@ -69,6 +69,8 @@ The installer copies the jar and updates JDownloader's extension cache/installed
 
 The Docker image extends `jlesage/jdownloader-2`, so the extension runs inside a real JDownloader 2 process. It exposes the JDownloader browser desktop on port `5800` and JD Local Web UI on port `3129`. Inside Docker, JD Local binds to `0.0.0.0`; the normal desktop installer continues to default to `127.0.0.1`.
 
+When the API is placed behind a reverse proxy, set `JDLOCAL_ALLOWED_ORIGINS` to a comma-separated list of exact browser origins (including scheme and port when non-default). Local loopback origins remain allowed automatically.
+
 ```bash
 docker run -d \
   --name jdownloader-2 \
@@ -76,6 +78,7 @@ docker run -d \
   -p 3129:3129 \
   -v ./jdownloader-config:/config \
   -v ./downloads:/output \
+  -e JDLOCAL_ALLOWED_ORIGINS=https://jd.example.com \
   ghcr.io/OWNER/REPOSITORY:latest
 ```
 

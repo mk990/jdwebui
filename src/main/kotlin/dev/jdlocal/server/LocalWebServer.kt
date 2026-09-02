@@ -28,6 +28,7 @@ class LocalWebServer(
     private val connectionService: ConnectionService = JDownloaderConnectionService(),
     private val settingsService: SettingsService = InMemorySettingsService(bindHost, port),
     private val accountService: AccountService = InMemoryAccountService(),
+    private val allowedOrigins: Set<String> = parseOrigins(System.getenv("JDLOCAL_ALLOWED_ORIGINS")),
 ) : Closeable {
     private var server: HttpServer? = null
 
@@ -301,7 +302,8 @@ class LocalWebServer(
             val sameConfiguredHost = originHost != null && originHost.equals(requestHost, ignoreCase = true)
             val localDevelopmentOrigin = uri.scheme == "http" && originHost != null && originHost in LOOPBACK_HOSTS
             val sameBoundOrigin = uri.scheme == "http" && sameConfiguredHost && originPort == boundPort
-            if (!localDevelopmentOrigin && !sameBoundOrigin) {
+            val explicitlyAllowedOrigin = normalizeOrigin(originHeader) in allowedOrigins
+            if (!localDevelopmentOrigin && !sameBoundOrigin && !explicitlyAllowedOrigin) {
                 throw SecurityException("Cross-origin writes are not allowed")
             }
             exchange.responseHeaders.set("Access-Control-Allow-Origin", originHeader)
@@ -391,6 +393,15 @@ class LocalWebServer(
         private const val MAX_LINKS_LENGTH = 200 * 1024
         private const val UTF_8 = "UTF-8"
         private val LOOPBACK_HOSTS = setOf("127.0.0.1", "localhost", "::1")
+
+        private fun parseOrigins(value: String?): Set<String> = value.orEmpty()
+            .split(',')
+            .mapNotNull(::normalizeOrigin)
+            .toSet()
+
+        private fun normalizeOrigin(value: String): String? = value.trim()
+            .removeSuffix("/")
+            .takeIf { it.isNotEmpty() }
         private val CONTROLLER_ACTIONS = setOf("start", "stop", "pause", "resume")
         private val ITEM_ACTIONS = setOf("enable", "disable", "remove", "start")
     }

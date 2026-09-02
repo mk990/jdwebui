@@ -75,6 +75,19 @@ class LocalWebServerTest {
         assertEquals(400, client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode())
     }
 
+    @Test fun `allows explicitly configured reverse proxy origin`() {
+        server.close()
+        server = LocalWebServer(
+            InMemoryGateway(), 0,
+            allowedOrigins = setOf("https://web.example.com"),
+        ).also(LocalWebServer::start)
+        origin = "http://127.0.0.1:${server.boundPort}"
+
+        val response = post("/api/v1/controller", """{"action":"pause"}""", "https://web.example.com")
+        assertEquals(200, response.statusCode())
+        assertEquals("https://web.example.com", response.headers().firstValue("Access-Control-Allow-Origin").orElse(null))
+    }
+
     @Test fun `reports system details and delegates update actions`() {
         val details = get("/api/v1/system")
         assertEquals(200, details.statusCode())

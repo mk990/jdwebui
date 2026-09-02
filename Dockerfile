@@ -28,6 +28,7 @@ COPY scripts/install.sh /opt/jdlocal/scripts/install.sh
 COPY docker/entrypoint.sh /opt/jdlocal/entrypoint.sh
 RUN chmod 0755 /opt/jdlocal/entrypoint.sh /opt/jdlocal/scripts/install.sh
 ENV JDLOCAL_BIND_HOST=0.0.0.0 \
-    JDLOCAL_PORT=3129
+    JDLOCAL_PORT=3129 \
+    JDLOCAL_ALLOWED_ORIGINS=
 EXPOSE 5800 5900 3129
 ENTRYPOINT ["/opt/jdlocal/entrypoint.sh"]
