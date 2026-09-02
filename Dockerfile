@@ -16,7 +16,7 @@ RUN mkdir -p /src/build && chown -R gradle:gradle /src/build
 USER gradle
 # Tests run in .github/workflows/ci.yml. Keep the image stage focused on
 # packaging so multi-architecture Docker builds do not duplicate the test job.
-RUN gradle --no-daemon -PskipFrontend=true clean jar
+RUN gradle --no-daemon -PskipFrontend=true jar
 
 FROM jlesage/jdownloader-2:latest
 # jlesage/baseimage-gui uses a numeric UID 0 without a named `root` entry.
