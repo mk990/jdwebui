@@ -5,7 +5,7 @@ RUN bun install --frozen-lockfile
 COPY frontend ./frontend
 RUN bun run build:web
 
-FROM gradle:8.7-jdk17 AS build
+FROM --platform=$BUILDPLATFORM gradle:8.7-jdk17 AS build
 WORKDIR /src
 COPY --chown=gradle:gradle . .
 COPY --from=web --chown=gradle:gradle /src/src/main/resources/web ./src/main/resources/web
