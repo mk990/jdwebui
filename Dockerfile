@@ -12,6 +12,7 @@ COPY --from=web --chown=gradle:gradle /src/src/main/resources/web ./src/main/res
 ENV GRADLE_USER_HOME=/home/gradle/.gradle
 RUN mkdir -p /home/gradle/.gradle && chown -R gradle:gradle /home/gradle/.gradle
 RUN mkdir -p /src/.gradle && chown -R gradle:gradle /src/.gradle
+RUN mkdir -p /src/build && chown -R gradle:gradle /src/build
 USER gradle
 # Tests run in .github/workflows/ci.yml. Keep the image stage focused on
 # packaging so multi-architecture Docker builds do not duplicate the test job.
