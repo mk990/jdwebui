@@ -10,7 +10,9 @@ WORKDIR /src
 COPY --chown=gradle:gradle . .
 COPY --from=web --chown=gradle:gradle /src/src/main/resources/web ./src/main/resources/web
 USER gradle
-RUN gradle --no-daemon -PskipFrontend=true clean test jar
+# Tests run in .github/workflows/ci.yml. Keep the image stage focused on
+# packaging so multi-architecture Docker builds do not duplicate the test job.
+RUN gradle --no-daemon -PskipFrontend=true clean jar
 
 FROM jlesage/jdownloader-2:latest
 # jlesage/baseimage-gui uses a numeric UID 0 without a named `root` entry.
