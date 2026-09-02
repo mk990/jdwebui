@@ -13,8 +13,10 @@ USER gradle
 RUN gradle --no-daemon -PskipFrontend=true clean test jar
 
 FROM jlesage/jdownloader-2:latest
-USER root
-RUN apk add --no-cache bash python3
+# jlesage/baseimage-gui uses a numeric UID 0 without a named `root` entry.
+# Use its package helper instead of assuming a distro package manager layout.
+USER 0
+RUN add-pkg bash python3
 COPY --from=build /src/build/libs/JDLocalWebUI-1.0.0.jar /opt/jdlocal/build/libs/JDLocalWebUI-1.0.0.jar
 COPY scripts/install.sh /opt/jdlocal/scripts/install.sh
 COPY docker/entrypoint.sh /opt/jdlocal/entrypoint.sh
