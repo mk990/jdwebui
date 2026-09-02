@@ -10,6 +10,8 @@ import dev.jdlocal.jdownloader.ConnectionService
 import dev.jdlocal.jdownloader.JDownloaderConnectionService
 import dev.jdlocal.jdownloader.InMemorySettingsService
 import dev.jdlocal.jdownloader.SettingsService
+import dev.jdlocal.jdownloader.AccountService
+import dev.jdlocal.jdownloader.InMemoryAccountService
 import java.io.Closeable
 import java.io.ByteArrayOutputStream
 import java.net.InetAddress
@@ -25,6 +27,7 @@ class LocalWebServer(
     private val updateService: UpdateService = JDownloaderUpdateService(),
     private val connectionService: ConnectionService = JDownloaderConnectionService(),
     private val settingsService: SettingsService = InMemorySettingsService(bindHost, port),
+    private val accountService: AccountService = InMemoryAccountService(),
 ) : Closeable {
     private var server: HttpServer? = null
 
@@ -74,6 +77,7 @@ class LocalWebServer(
                     val general = settingsService.general()
                     val archive = settingsService.archive()
                     val scheduler = settingsService.scheduler()
+                    val accounts = accountService.state()
                     exchange.json(200, mapOf(
                         "general" to mapOf(
                             "bindHost" to general.bindHost, "port" to general.port,
@@ -97,6 +101,17 @@ class LocalWebServer(
                                 "action" to entry.action, "actionId" to entry.actionId, "timeType" to entry.timeType,
                                 "timestamp" to entry.timestamp, "days" to entry.days,
                                 "intervalHour" to entry.intervalHour, "intervalMinute" to entry.intervalMinute,
+                            ) },
+                        ),
+                        "accounts" to mapOf(
+                            "available" to accounts.available,
+                            "accounts" to accounts.accounts.map { account -> mapOf(
+                                "id" to account.id, "host" to account.host, "username" to account.username,
+                                "enabled" to account.enabled, "valid" to account.valid, "checking" to account.checking,
+                                "temporaryDisabled" to account.temporaryDisabled, "status" to account.status,
+                                "error" to account.error, "accountType" to account.accountType,
+                                "trafficLeft" to account.trafficLeft, "trafficMax" to account.trafficMax,
+                                "unlimitedTraffic" to account.unlimitedTraffic, "validUntil" to account.validUntil,
                             ) },
                         ),
                     ))
@@ -143,6 +158,21 @@ class LocalWebServer(
                             )
                             "remove" -> settingsService.removeSchedule((body["id"] as? Number)?.toLong() ?: -1)
                             else -> throw IllegalArgumentException("Unsupported scheduler action")
+                        }
+                        "accounts" -> when (body.string("action")) {
+                            "add" -> accountService.add(
+                                body.string("host").orEmpty(), body.string("username").orEmpty(), body.string("password").orEmpty(),
+                            )
+                            "edit" -> accountService.edit(
+                                (body["id"] as? Number)?.toLong() ?: -1,
+                                body.string("username").orEmpty(), body.string("password"),
+                            )
+                            "enable", "disable" -> accountService.setEnabled(
+                                (body["id"] as? Number)?.toLong() ?: -1, body.string("action") == "enable",
+                            )
+                            "remove" -> accountService.remove((body["id"] as? Number)?.toLong() ?: -1)
+                            "check" -> accountService.check((body["id"] as? Number)?.toLong() ?: -1)
+                            else -> throw IllegalArgumentException("Unsupported account action")
                         }
                         else -> throw IllegalArgumentException("Unsupported settings section")
                     }

@@ -2,6 +2,7 @@ package org.jdownloader.extensions.jdlocalwebui
 
 import dev.jdlocal.jdownloader.JDownloaderGateway
 import dev.jdlocal.jdownloader.JDownloaderSettingsService
+import dev.jdlocal.jdownloader.JDownloaderAccountService
 import dev.jdlocal.server.LocalWebServer
 import jd.plugins.AddonPanel
 import org.appwork.txtresource.TranslateInterface
@@ -81,6 +82,7 @@ class JDLocalWebUIExtension : AbstractExtension<JDLocalWebUIConfig, TranslateInt
         LocalWebServer(
             JDownloaderGateway(), port, host,
             settingsService = JDownloaderSettingsService(settings),
+            accountService = JDownloaderAccountService(),
         ).also { it.start(); webServer = it }
     }
 

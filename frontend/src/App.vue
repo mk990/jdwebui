@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 type View = "downloads" | "linkgrabber" | "settings";
 type QueueView = Exclude<View, "settings">;
 type Theme = "system" | "light" | "dark";
-type SettingsSection = "general" | "archive" | "connections" | "scheduler" | "appearance" | "notifications" | "updates";
+type SettingsSection = "general" | "archive" | "connections" | "accounts" | "scheduler" | "appearance" | "notifications" | "updates";
 
 interface LinkItem {
   id: number; packageId: number; name: string; host: string; status: string; url?: string;
@@ -24,6 +24,8 @@ interface GeneralConfig { bindHost: string; port: number; downloadFolder: string
 interface ArchiveConfig { available: boolean; customPathEnabled: boolean; customPath: string; subPathEnabled: boolean; subPath: string; deepExtraction: boolean; askForPasswords: boolean; deleteArchiveLinks: boolean; deleteArchiveFiles: string; ifFileExists: string; passwordCount: number; }
 interface ScheduleEntry { id: number; name: string; enabled: boolean; action: string; actionId: string; timeType: string; timestamp: number; days: string[]; intervalHour: number; intervalMinute: number; }
 interface SchedulerConfig { available: boolean; enabled: boolean; entries: ScheduleEntry[]; }
+interface AccountItem { id: number; host: string; username: string; enabled: boolean; valid: boolean; checking: boolean; temporaryDisabled: boolean; status: string; error: string; accountType: string; trafficLeft: number; trafficMax: number; unlimitedTraffic: boolean; validUntil: number; }
+interface AccountManagerState { available: boolean; accounts: AccountItem[]; }
 
 const view = ref<View>("downloads");
 const snapshot = ref<Snapshot | null>(null);
@@ -53,6 +55,10 @@ const schedulerActions = [
 const scheduleForm = ref({ name: "Start downloads", action: "START_DOWNLOAD", time: "08:00" });
 const editingSchedule = ref<ScheduleEntry | null>(null);
 const scheduleEditForm = ref({ name: "", action: "START_DOWNLOAD", timeType: "SPECIFICDAYS", time: "08:00", hourlyMinute: 0, dateTime: "", days: [] as string[], intervalHour: 1, intervalMinute: 0 });
+const accountManager = ref<AccountManagerState>({ available: false, accounts: [] });
+const accountOpen = ref(false);
+const editingAccount = ref<AccountItem | null>(null);
+const accountForm = ref({ host: "", username: "", password: "" });
 const notificationsEnabled = ref(localStorage.getItem("jd-local-notifications") === "true");
 const notificationPermission = ref<NotificationPermission>("Notification" in window ? Notification.permission : "denied");
 const connectionOpen = ref(false);
@@ -203,10 +209,11 @@ async function loadConnections() {
 async function loadSettings() {
   settingsLoading.value = true;
   try {
-    const result = await api<{ general: GeneralConfig; archive: ArchiveConfig; scheduler: SchedulerConfig }>("/api/v1/settings");
+    const result = await api<{ general: GeneralConfig; archive: ArchiveConfig; scheduler: SchedulerConfig; accounts: AccountManagerState }>("/api/v1/settings");
     generalForm.value = result.general;
     archiveForm.value = result.archive;
     scheduler.value = result.scheduler;
+    accountManager.value = result.accounts;
   } catch (error) { notify((error as Error).message, true); }
   finally { settingsLoading.value = false; }
 }
@@ -340,6 +347,38 @@ async function changeConnectionPriority(item: ConnectionInfo, delta: -1 | 1) {
     connections.value = reordered.map((entry, index) => ({ ...entry, id: index, priority: index + 1 }));
     window.setTimeout(loadConnections, 350);
   } catch (error) { notify((error as Error).message, true); }
+}
+function openAccountEditor(item?: AccountItem) {
+  editingAccount.value = item || null;
+  accountForm.value = item ? { host: item.host, username: item.username, password: "" } : { host: "", username: "", password: "" };
+  accountOpen.value = true;
+}
+async function saveAccount() {
+  try {
+    const action = editingAccount.value ? "edit" : "add";
+    await post("/api/v1/settings", { section: "accounts", action, id: editingAccount.value?.id, ...accountForm.value }, editingAccount.value ? "Account updated" : "Account added");
+    accountOpen.value = false;
+    editingAccount.value = null;
+    accountForm.value = { host: "", username: "", password: "" };
+    await loadSettings();
+  } catch (error) { notify((error as Error).message, true); }
+}
+async function accountAction(item: AccountItem, action: "enable" | "disable" | "remove" | "check") {
+  try {
+    await post("/api/v1/settings", { section: "accounts", action, id: item.id }, action === "check" ? "Account check started" : "Account Manager updated");
+    await loadSettings();
+    if (action === "check") { window.setTimeout(loadSettings, 1500); window.setTimeout(loadSettings, 5000); }
+  } catch (error) { notify((error as Error).message, true); }
+}
+function accountState(item: AccountItem) {
+  if (item.checking) return "Checking";
+  if (!item.enabled) return "Disabled";
+  if (item.temporaryDisabled) return "Temporary disabled";
+  if (item.valid) return "Valid";
+  return item.error || "Unchecked";
+}
+function accountExpiry(timestamp: number) {
+  return timestamp > 0 ? new Date(timestamp).toLocaleDateString() : "No expiry data";
 }
 async function saveGeneralSettings() {
   try {
@@ -524,7 +563,7 @@ onBeforeUnmount(() => { window.clearInterval(poller); darkQuery.removeEventListe
           <section class="mb-5"><p class="text-xs font-semibold text-jd-blue">JD Local Web UI</p><h1 class="text-2xl font-bold tracking-tight text-slate-800 sm:text-3xl">Settings</h1><p class="mt-1 text-sm text-slate-500">Configure JDownloader and its local extensions.</p></section>
           <div class="settings-workspace">
             <nav class="settings-nav" aria-label="Settings sections">
-              <button v-for="item in ([['general','General'],['archive','Archive Extractor'],['connections','Connections'],['scheduler','Scheduler'],['appearance','Appearance'],['notifications','Notifications'],['updates','Updates']] as [SettingsSection,string][] )" :key="item[0]" :class="{ active: settingsSection === item[0] }" @click="settingsSection = item[0]"><span>{{ item[1].slice(0, 1) }}</span>{{ item[1] }}</button>
+              <button v-for="item in ([['general','General'],['archive','Archive Extractor'],['connections','Connections'],['accounts','Accounts'],['scheduler','Scheduler'],['appearance','Appearance'],['notifications','Notifications'],['updates','Updates']] as [SettingsSection,string][] )" :key="item[0]" :class="{ active: settingsSection === item[0] }" @click="settingsSection = item[0]"><span>{{ item[1].slice(0, 1) }}</span>{{ item[1] }}</button>
             </nav>
             <div class="settings-content">
               <div v-if="settingsLoading" class="settings-loading">Loading JDownloader settings…</div>
@@ -542,6 +581,8 @@ onBeforeUnmount(() => { window.clearInterval(poller); darkQuery.removeEventListe
               </form>
 
               <div v-else-if="settingsSection === 'connections'" class="settings-stack"><section class="settings-card"><div class="settings-heading"><span class="settings-icon amber"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 0 1 14 0M8 12a4 4 0 0 1 8 0M12 12v7M9 19h6"/></svg></span><div class="min-w-0"><h2>Connection Manager</h2><p>Top entries have higher priority</p></div><button class="secondary-button ml-auto" @click="openConnectionEditor()"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add proxy</button></div><div v-if="connectionsLoading" class="settings-loading">Loading connections…</div><div v-else-if="!connections.length" class="settings-loading">No connections returned by JDownloader.</div><div v-else class="connection-list"><article v-for="item in connections" :key="`${item.id}-${item.host}`"><span class="priority-number">{{ item.priority }}</span><div class="priority-controls"><button :disabled="item.priority === 1" title="Higher priority" @click="changeConnectionPriority(item, -1)">↑</button><button :disabled="item.priority === connections.length" title="Lower priority" @click="changeConnectionPriority(item, 1)">↓</button></div><span class="connection-type">{{ item.type }}</span><div class="min-w-0 flex-1"><strong>{{ item.host ? `${item.host}:${item.port}` : 'Direct connection' }}</strong><small>{{ item.username || 'No username' }} · {{ item.activeDownloads }} active downloads</small></div><span class="status-pill" :class="{ muted: !item.enabled }">{{ item.enabled ? 'Enabled' : 'Disabled' }}</span><button v-if="!['DIRECT','NONE'].includes(item.type)" class="connection-action" title="Edit" @click="openConnectionEditor(item)"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4M13.5 6.5l4 4"/></svg></button><button class="connection-action" :title="item.enabled ? 'Disable' : 'Enable'" @click="connectionAction(item, item.enabled ? 'disable' : 'enable')"><svg viewBox="0 0 24 24"><path d="M12 2v10M6.3 5.3a8 8 0 1 0 11.4 0"/></svg></button><button v-if="!['DIRECT','NONE'].includes(item.type)" class="connection-action danger" title="Remove" @click="connectionAction(item, 'remove')"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13"/></svg></button></article></div><p class="settings-note">Use the arrows to change proxy priority. Edit keeps the saved password when the password field is empty.</p></section></div>
+
+              <div v-else-if="settingsSection === 'accounts'" class="settings-stack"><section v-if="!accountManager.available" class="settings-card unavailable-card"><h2>Account Manager is unavailable</h2><p>JDownloader’s account controller could not be loaded.</p></section><section v-else class="settings-card"><div class="settings-heading"><span class="settings-icon violet"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><div class="min-w-0"><h2>Account Manager</h2><p>Premium and free download accounts</p></div><button class="secondary-button ml-auto" @click="openAccountEditor()"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add account</button></div><div v-if="!accountManager.accounts.length" class="settings-loading">No accounts configured.</div><div v-else class="account-list"><article v-for="item in accountManager.accounts" :key="item.id"><span class="account-avatar">{{ item.host.slice(0, 2).toUpperCase() }}</span><div class="account-main"><strong>{{ item.host }}</strong><small>{{ item.username }} · {{ item.accountType || 'Account' }}</small><p>{{ item.status || item.error || accountState(item) }}</p></div><div class="account-usage"><strong>{{ item.unlimitedTraffic ? 'Unlimited' : formatBytes(item.trafficLeft) }}</strong><small>{{ accountExpiry(item.validUntil) }}</small></div><span class="status-pill" :class="{ muted: !item.enabled || !item.valid, available: item.valid && item.enabled }">{{ accountState(item) }}</span><div class="account-actions"><button class="connection-action" title="Check account" :disabled="item.checking" @click="accountAction(item, 'check')"><svg viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5M6 9a7 7 0 0 1 12-3l2 5M4 13l2 5a7 7 0 0 0 12-3"/></svg></button><button class="connection-action" title="Edit" @click="openAccountEditor(item)"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4M13.5 6.5l4 4"/></svg></button><button class="connection-action" :title="item.enabled ? 'Disable' : 'Enable'" @click="accountAction(item, item.enabled ? 'disable' : 'enable')"><svg viewBox="0 0 24 24"><path d="M12 2v10M6.3 5.3a8 8 0 1 0 11.4 0"/></svg></button><button class="connection-action danger" title="Remove" @click="accountAction(item, 'remove')"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13"/></svg></button></div></article></div><p class="settings-note">Passwords are write-only and never returned by the local API.</p></section></div>
 
               <div v-else-if="settingsSection === 'scheduler'" class="settings-stack"><section v-if="!scheduler.available" class="settings-card unavailable-card"><h2>Scheduler is not installed</h2><p>Install JDownloader’s Scheduler extension to manage schedules here.</p></section><template v-else><section class="settings-card"><div class="settings-heading"><span class="settings-icon green"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><h2>Scheduler</h2><p>JDownloader Scheduler extension</p></div><button class="toggle-button ml-auto" :class="{ active: scheduler.enabled }" :aria-pressed="scheduler.enabled" @click="schedulerAction(scheduler.enabled ? 'disable' : 'enable')"><i></i></button></div><template v-if="scheduler.enabled"><form class="schedule-add" @submit.prevent="addSchedule"><label class="field-label">Name<input v-model="scheduleForm.name" required /></label><label class="field-label">Daily action<select v-model="scheduleForm.action"><option v-for="action in schedulerActions" :key="action[0]" :value="action[0]">{{ action[1] }}</option></select></label><label class="field-label">Time<input v-model="scheduleForm.time" type="time" required /></label><button class="primary-button">Add schedule</button></form><div v-if="!scheduler.entries.length" class="settings-loading">No schedules yet.</div><div v-else class="schedule-list"><article v-for="entry in scheduler.entries" :key="entry.id"><span class="schedule-time">{{ scheduleTime(entry) }}</span><div><strong>{{ entry.name }}</strong><small>{{ entry.action || entry.actionId }} · {{ entry.timeType === 'SPECIFICDAYS' && entry.days.length === 7 ? 'Daily' : entry.timeType }}</small></div><span class="status-pill" :class="{ muted: !entry.enabled }">{{ entry.enabled ? 'Enabled' : 'Disabled' }}</span><button class="connection-action" title="Edit" @click="openScheduleEditor(entry)"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4M13.5 6.5l4 4"/></svg></button><button class="connection-action" @click="schedulerAction(entry.enabled ? 'disable-entry' : 'enable-entry', entry)"><svg viewBox="0 0 24 24"><path d="M12 2v10M6.3 5.3a8 8 0 1 0 11.4 0"/></svg></button><button class="connection-action danger" @click="schedulerAction('remove', entry)"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13"/></svg></button></article></div></template><p v-else class="settings-note">Enable Scheduler to create and manage entries.</p></section></template></div>
 
@@ -584,6 +625,14 @@ onBeforeUnmount(() => { window.clearInterval(poller); darkQuery.removeEventListe
         <div class="modal-heading"><span class="settings-icon"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 0 1 14 0M8 12a4 4 0 0 1 8 0M12 12v7M9 19h6"/></svg></span><div><p>Connection Manager</p><h2>{{ editingConnection ? 'Edit proxy connection' : 'Add proxy connection' }}</h2></div><button type="button" class="close-button ml-auto" @click="connectionOpen = false">×</button></div>
         <div class="grid gap-4 p-4 sm:grid-cols-2 sm:p-6"><label class="field-label">Proxy type<select v-model="connectionForm.type"><option>HTTP</option><option>HTTPS</option><option>SOCKS4</option><option>SOCKS4A</option><option>SOCKS5</option></select></label><label class="field-label">Port<input v-model.number="connectionForm.port" type="number" min="1" max="65535" required /></label><label class="field-label sm:col-span-2">Host<input v-model="connectionForm.host" required placeholder="proxy.example.com" /></label><label class="field-label">Username <span>optional</span><input v-model="connectionForm.username" autocomplete="username" /></label><label class="field-label">Password <span>{{ editingConnection ? 'leave empty to keep current' : 'optional' }}</span><input v-model="connectionForm.password" type="password" autocomplete="new-password" /></label><p v-if="editingConnection?.activeDownloads" class="sm:col-span-2 text-xs text-amber-600">This connection has active downloads and cannot be edited until they finish or stop.</p></div>
         <div class="modal-actions"><button type="button" class="secondary-button flex-1 sm:flex-none" @click="connectionOpen = false">Cancel</button><button class="primary-button flex-1 sm:flex-none" :disabled="!!editingConnection?.activeDownloads">{{ editingConnection ? 'Save connection' : 'Add connection' }}</button></div>
+      </form>
+    </div>
+
+    <div v-if="accountOpen" class="modal-backdrop" @mousedown.self="accountOpen = false">
+      <form class="modal-card sm:max-w-xl" @submit.prevent="saveAccount">
+        <div class="modal-heading"><span class="settings-icon violet"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><div><p>Account Manager</p><h2>{{ editingAccount ? 'Edit account' : 'Add download account' }}</h2></div><button type="button" class="close-button ml-auto" @click="accountOpen = false">×</button></div>
+        <div class="grid gap-4 p-4 sm:grid-cols-2 sm:p-6"><label class="field-label sm:col-span-2">Host or service<input v-model="accountForm.host" :disabled="!!editingAccount" required placeholder="example.com" /></label><label class="field-label">Username or email<input v-model="accountForm.username" autocomplete="username" required /></label><label class="field-label">Password <span>{{ editingAccount ? 'leave empty to keep current' : 'required' }}</span><input v-model="accountForm.password" type="password" autocomplete="new-password" :required="!editingAccount" /></label><div class="sm:col-span-2 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs leading-relaxed text-blue-800 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-200">Use the host supported by JDownloader’s plugin, such as <strong>rapidgator.net</strong>. Credentials remain on this JDownloader installation.</div></div>
+        <div class="modal-actions"><button type="button" class="secondary-button flex-1 sm:flex-none" @click="accountOpen = false">Cancel</button><button class="primary-button flex-1 sm:flex-none">{{ editingAccount ? 'Save account' : 'Add account' }}</button></div>
       </form>
     </div>
 

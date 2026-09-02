@@ -13,6 +13,7 @@ The extension serves the UI and API from `http://127.0.0.1:3129` by default. Its
 - extract selected archives with optional passwords and destination folders;
 - configure native General and Archive Extractor settings from the WebUI;
 - create and edit native Scheduler entries, including once, hourly, weekday, and interval timing;
+- manage JDownloader download accounts with write-only passwords, validity checks, traffic, and expiry status;
 - create, edit, and prioritize HTTP/HTTPS/SOCKS proxy connections without returning stored passwords;
 - right-click package and file actions, including archive extraction;
 - mobile-first Vue 3 and Tailwind CSS 4 UI with light, dark, and system themes;

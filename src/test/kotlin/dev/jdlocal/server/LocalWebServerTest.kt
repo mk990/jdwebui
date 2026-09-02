@@ -5,6 +5,7 @@ import dev.jdlocal.jdownloader.UpdateService
 import dev.jdlocal.jdownloader.UpdateStatus
 import dev.jdlocal.jdownloader.ConnectionInfo
 import dev.jdlocal.jdownloader.ConnectionService
+import dev.jdlocal.json.Json
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import java.net.URI
@@ -101,6 +102,16 @@ class LocalWebServerTest {
         val scheduleId = Regex("\"id\":(\\d+)").find(scheduled.body())!!.groupValues[1]
         assertEquals(200, post("/api/v1/settings", """{"section":"scheduler","action":"edit","id":$scheduleId,"name":"Edited morning","scheduleAction":"STOP_DOWNLOAD","timeType":"SPECIFICDAYS","timestamp":1700000000,"days":["MONDAY"],"intervalHour":0,"intervalMinute":0}""").statusCode())
         assertContains(get("/api/v1/settings").body(), "Edited morning")
+
+        assertEquals(200, post("/api/v1/settings", """{"section":"accounts","action":"add","host":"example.com","username":"first","password":"secret"}""").statusCode())
+        val accountState = get("/api/v1/settings").body()
+        val accountsSection = Json.parseObject(accountState)["accounts"] as Map<*, *>
+        val firstAccount = (accountsSection["accounts"] as List<*>).first() as Map<*, *>
+        val accountId = (firstAccount["id"] as Number).toLong()
+        assertEquals(200, post("/api/v1/settings", """{"section":"accounts","action":"edit","id":$accountId,"username":"updated","password":""}""").statusCode())
+        assertEquals(200, post("/api/v1/settings", """{"section":"accounts","action":"check","id":$accountId}""").statusCode())
+        assertContains(get("/api/v1/settings").body(), "\"username\":\"updated\"")
+        assertContains(get("/api/v1/settings").body(), "\"valid\":true")
     }
 
     private fun get(path: String): HttpResponse<String> = client.send(

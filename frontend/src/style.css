@@ -269,6 +269,23 @@
 .dark .weekday-picker button { border-color: #2b394b; background: #0e151e; color: #91a0b2; }
 .dark .weekday-picker button.active { border-color: #397fae; background: #162b3b; color: #8ed0fa; }
 
+.account-list { margin-top: .75rem; }
+.account-list article { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .65rem; align-items: center; border-top: 1px solid #edf1f5; padding: .8rem 0; }
+.account-avatar { display: grid; width: 2.4rem; height: 2.4rem; place-items: center; border-radius: .7rem; background: linear-gradient(145deg, #ede9fe, #ddd6fe); color: #6d4bc2; font-size: .68rem; font-weight: 800; }
+.account-main { min-width: 0; }
+.account-main strong, .account-main small, .account-main p, .account-usage strong, .account-usage small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-main strong { color: #334155; font-size: .77rem; }
+.account-main small, .account-usage small { margin-top: .12rem; color: #94a3b8; font-size: .62rem; }
+.account-main p { margin-top: .25rem; color: #64748b; font-size: .64rem; }
+.account-usage { display: none; min-width: 7rem; text-align: right; }
+.account-usage strong { color: #334155; font-size: .7rem; }
+.account-list .status-pill { justify-self: start; margin-left: 3.05rem; }
+.account-actions { display: flex; justify-self: end; }
+.dark .account-list article { border-color: #263446; }
+.dark .account-avatar { background: linear-gradient(145deg, #2a2243, #352653); color: #c4b5fd; }
+.dark .account-main strong, .dark .account-usage strong { color: #dbe5ef; }
+.dark .account-main p { color: #91a0b2; }
+
 .connection-list { margin-top: .65rem; }
 .connection-list article { display: flex; align-items: center; gap: .7rem; border-bottom: 1px solid #eef2f6; padding: .75rem 0; }
 .connection-list strong, .connection-list small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -334,6 +351,9 @@
   .settings-savebar { bottom: 1rem; flex-direction: row; align-items: center; justify-content: space-between; padding-left: 1rem; }
   .schedule-add { grid-template-columns: minmax(9rem, 1fr) minmax(10rem, 1fr) 8rem auto; }
   .schedule-edit-body { padding: 1.5rem; }
+  .account-list article { grid-template-columns: auto minmax(0, 1fr) auto auto auto; }
+  .account-usage { display: block; }
+  .account-list .status-pill { justify-self: auto; margin-left: 0; }
 }
 @media (min-width: 1024px) {
   .settings-workspace { grid-template-columns: 13rem minmax(0, 1fr); align-items: start; }

@@ -100,8 +100,10 @@ paths:
               type: object
               required: [section]
               properties:
-                section: { type: string, enum: [general, archive, scheduler] }
-                action: { type: string, description: Scheduler operation, enum: [add, edit, enable, disable, enable-entry, disable-entry, remove] }
+                section: { type: string, enum: [general, archive, accounts, scheduler] }
+                action: { type: string, description: Settings section operation, enum: [add, edit, check, enable, disable, enable-entry, disable-entry, remove] }
+                host: { type: string, description: Account host or service }
+                username: { type: string }
                 password: { type: string, nullable: true, writeOnly: true }
       responses:
         '200': { description: Settings updated }
