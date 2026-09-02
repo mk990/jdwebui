@@ -1,0 +1,203 @@
+openapi: 3.0.3
+info:
+  title: JD Local Web UI API
+  version: 1.0.0
+  description: Local-first, unauthenticated API embedded in JDownloader.
+servers:
+  - url: http://127.0.0.1:3129/api/v1
+paths:
+  /health:
+    get:
+      summary: Check extension health
+      responses:
+        '200': { description: Healthy }
+  /system:
+    get:
+      summary: Read endpoint and JDownloader updater status
+      responses:
+        '200':
+          description: System details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  endpoint:
+                    type: object
+                    properties:
+                      host: { type: string }
+                      port: { type: integer }
+                  update:
+                    $ref: '#/components/schemas/UpdateStatus'
+  /update:
+    post:
+      summary: Check for updates or open JDownloader's native updater
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [check, open] }
+      responses:
+        '202': { description: Update operation started }
+  /archive:
+    post:
+      summary: Extract selected downloaded archives
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                linkIds: { type: array, items: { type: integer, format: int64 } }
+                packageIds: { type: array, items: { type: integer, format: int64 } }
+                password: { type: string, nullable: true, writeOnly: true }
+                extractTo: { type: string, nullable: true }
+      responses:
+        '202': { description: Added to JDownloader's extraction queue }
+        '400': { $ref: '#/components/responses/Problem' }
+  /connections:
+    get:
+      summary: List JDownloader proxy connections without passwords
+      responses:
+        '200': { description: Connection Manager state }
+    post:
+      summary: Add, reorder, enable, disable, or remove a proxy connection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [add, edit, priority, enable, disable, remove] }
+                id: { type: integer }
+                priority: { type: integer, minimum: 1 }
+                type: { type: string, enum: [HTTP, HTTPS, SOCKS4, SOCKS4A, SOCKS5] }
+                host: { type: string }
+                port: { type: integer, minimum: 1, maximum: 65535 }
+                username: { type: string, nullable: true }
+                password: { type: string, nullable: true, writeOnly: true }
+      responses:
+        '200': { description: Connection Manager updated }
+  /settings:
+    get:
+      summary: Read General, Archive Extractor, and Scheduler settings
+      responses:
+        '200': { description: Native JDownloader settings state }
+    post:
+      summary: Update native JDownloader or extension settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [section]
+              properties:
+                section: { type: string, enum: [general, archive, scheduler] }
+                action: { type: string, description: Scheduler operation, enum: [add, edit, enable, disable, enable-entry, disable-entry, remove] }
+                password: { type: string, nullable: true, writeOnly: true }
+      responses:
+        '200': { description: Settings updated }
+        '400': { $ref: '#/components/responses/Problem' }
+  /snapshot:
+    get:
+      summary: Read a queue snapshot
+      parameters:
+        - in: query
+          name: view
+          schema: { type: string, enum: [downloads, linkgrabber], default: downloads }
+      responses:
+        '200':
+          description: Queue state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Snapshot' }
+  /links:
+    post:
+      summary: Add URLs to JDownloader
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [links]
+              properties:
+                links: { type: string, description: One or more newline-separated URLs }
+                packageName: { type: string, nullable: true }
+                destinationFolder: { type: string, nullable: true }
+                autoStart: { type: boolean, default: false }
+      responses:
+        '202': { description: Accepted }
+        '400': { $ref: '#/components/responses/Problem' }
+  /controller:
+    post:
+      summary: Control the download engine
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [start, stop, pause, resume] }
+      responses:
+        '200': { description: Applied }
+  /items:
+    post:
+      summary: Mutate selected links or packages
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [view, action]
+              properties:
+                view: { type: string, enum: [downloads, linkgrabber] }
+                action: { type: string, enum: [enable, disable, remove, start] }
+                linkIds: { type: array, items: { type: integer, format: int64 } }
+                packageIds: { type: array, items: { type: integer, format: int64 } }
+      responses:
+        '200': { description: Applied }
+components:
+  responses:
+    Problem:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: object }
+  schemas:
+    UpdateStatus:
+      type: object
+      required: [available, checking, updaterReady, jdRevision, launcherRevision]
+      properties:
+        available: { type: boolean }
+        checking: { type: boolean }
+        updaterReady: { type: boolean }
+        jdRevision: { type: integer }
+        launcherRevision: { type: integer }
+    Snapshot:
+      type: object
+      required: [view, controllerState, paused, collecting, speed, packages, generatedAt]
+      properties:
+        view: { type: string }
+        controllerState: { type: string }
+        paused: { type: boolean }
+        collecting: { type: boolean }
+        speed: { type: integer, format: int64 }
+        packages:
+          type: array
+          items: { type: object }
+        generatedAt: { type: integer, format: int64 }

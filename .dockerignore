@@ -1,0 +1,14 @@
+.git/
+.gradle/
+.idea/
+.vscode/
+.codex/
+.agents/
+build/
+node_modules/
+src/main/resources/web/
+coverage/
+test-results/
+playwright-report/
+*.log
+.DS_Store

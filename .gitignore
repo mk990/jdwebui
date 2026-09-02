@@ -1,0 +1,30 @@
+# Gradle / JVM
+/.gradle/
+/build/
+*.class
+*.hprof
+
+# Frontend dependencies and generated bundle
+/node_modules/
+/src/main/resources/web/
+/coverage/
+/test-results/
+/playwright-report/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+local.properties
+*.log
+
+# IDE / operating system
+/.idea/
+/.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Local agent metadata
+/.agents/
+/.codex/
