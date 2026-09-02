@@ -56,6 +56,18 @@ class LocalWebServerTest {
         val foreign = post("/api/v1/controller", """{"action":"pause"}""", "https://evil.example")
         assertEquals(403, foreign.statusCode())
 
+        val devOrigin = post("/api/v1/controller", """{"action":"pause"}""", "http://localhost:5173")
+        assertEquals(200, devOrigin.statusCode())
+        assertEquals("http://localhost:5173", devOrigin.headers().firstValue("Access-Control-Allow-Origin").orElse(null))
+
+        val preflight = HttpRequest.newBuilder(URI.create(origin + "/api/v1/controller"))
+            .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
+            .header("Origin", "http://localhost:5173")
+            .header("Access-Control-Request-Method", "POST")
+            .header("Access-Control-Request-Headers", "content-type")
+            .build()
+        assertEquals(204, client.send(preflight, HttpResponse.BodyHandlers.ofString()).statusCode())
+
         val request = HttpRequest.newBuilder(URI.create("$origin/api/v1/controller"))
             .POST(HttpRequest.BodyPublishers.ofString("action=pause"))
             .header("Content-Type", "text/plain")

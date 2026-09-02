@@ -56,6 +56,10 @@ class LocalWebServer(
     private fun handle(exchange: HttpExchange) {
         try {
             secure(exchange)
+            if (exchange.requestMethod == "OPTIONS") {
+                exchange.sendResponseHeaders(204, -1)
+                return
+            }
             when {
                 exchange.requestMethod == "GET" && exchange.requestURI.path == "/api/v1/health" ->
                     exchange.json(200, mapOf("ok" to true, "service" to "jd-local-webui", "auth" to false))
@@ -288,15 +292,24 @@ class LocalWebServer(
             ?: throw SecurityException("Host header is required")
         val requestHost = parseHost(requestAuthority)
         if (loopbackOnly && requestHost !in LOOPBACK_HOSTS) throw SecurityException("Invalid Host header")
-        if (exchange.requestMethod !in setOf("GET", "HEAD")) {
-            val origin = exchange.requestHeaders.getFirst("Origin")
-            if (origin != null) {
-                val uri = runCatching { URI(origin) }.getOrNull() ?: throw SecurityException("Invalid Origin header")
-                val originPort = if (uri.port == -1) 80 else uri.port
-                if (uri.scheme != "http" || !uri.host.equals(requestHost, ignoreCase = true) || originPort != boundPort) {
-                    throw SecurityException("Cross-origin writes are not allowed")
-                }
+        val originHeader = exchange.requestHeaders.getFirst("Origin")
+        if (originHeader != null) {
+            val uri = runCatching { URI(originHeader) }.getOrNull()
+                ?: throw SecurityException("Invalid Origin header")
+            val originHost = uri.host?.lowercase()
+            val originPort = if (uri.port == -1) 80 else uri.port
+            val sameConfiguredHost = originHost != null && originHost.equals(requestHost, ignoreCase = true)
+            val localDevelopmentOrigin = uri.scheme == "http" && originHost != null && originHost in LOOPBACK_HOSTS
+            val sameBoundOrigin = uri.scheme == "http" && sameConfiguredHost && originPort == boundPort
+            if (!localDevelopmentOrigin && !sameBoundOrigin) {
+                throw SecurityException("Cross-origin writes are not allowed")
             }
+            exchange.responseHeaders.set("Access-Control-Allow-Origin", originHeader)
+            exchange.responseHeaders.set("Vary", "Origin")
+            exchange.responseHeaders.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            exchange.responseHeaders.set("Access-Control-Allow-Headers", "Content-Type")
+        }
+        if (exchange.requestMethod !in setOf("GET", "HEAD", "OPTIONS")) {
             val contentType = exchange.requestHeaders.getFirst("Content-Type").orEmpty().substringBefore(';').trim()
             if (contentType != "application/json") throw IllegalArgumentException("Content-Type must be application/json")
         }
